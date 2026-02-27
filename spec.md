@@ -1,48 +1,31 @@
 # MoodTunes
 
 ## Current State
-- Full-screen fixed background image (music-bg.dim_1920x1080.jpg) with dark overlays
-- HomeView: Netflix-style mood rows, search, featured hero
-- PlayerView: spinning vinyl disc, song info, progress bar, controls pill with shuffle/prev/play/next/repeat, volume slider, queue strip
-- MiniPlayer: bottom bar with progress strip, cover thumbnail, play/pause, expand button
-- PlayerContext manages audio playback, queue, seek, volume, shuffle, repeat
+MoodTunes is a music streaming app with a cinematic full-screen background, Netflix-style mood rows (Chill, Energetic, Focus, Happy, Sad, Party), a frosted glass bottom player panel, and a persistent mini player. Song data currently comes from the Motoko backend canister via `useAllSongs`, `useFeaturedSongs`, and `getSongsByMood` queries. The `Song` type includes an `audioUrl` field that points to a hosted audio source.
 
 ## Requested Changes (Diff)
 
 ### Add
-- Use uploaded Blue Moon image (/assets/uploads/BLUE-MOON-L-1.jpg) as the full-screen background
-- Heart/Like button on the left of song name in the player bottom controls panel
-- Three-dot menu button on the right of song name
-- Player bottom panel: frosted glossy glass card anchored to the bottom of the screen
-- Bottom panel layout matches reference: heart | Song Name | three-dot menu, then artist/composer subtitle, then progress bar with timestamps, then controls row (shuffle | prev | play/pause large | next | repeat)
+- A `src/frontend/public/songs/` folder where users can drop their own `.mp3`/`.m4a`/`.ogg` files.
+- A static `songs-manifest.ts` (or inline data file) that defines all local song metadata — title, artist, album, mood, genre, year, cover image path, and `audioUrl` pointing to `/songs/<filename>`.
+- The app must read songs from this static manifest instead of (or in addition to) the backend canister, so local files play directly without a backend call.
+- A `HOW_TO_ADD_SONGS.md` inside `public/songs/` explaining exactly which folder to paste audio files into.
 
 ### Modify
-- PlayerView: Remove the spinning vinyl disc and "Now Playing" top header. Replace with full bleed layout where the background image IS the album art (or the global blue moon bg). The controls are all in a bottom frosted-glass panel
-- The bottom glass panel should be rounded at the top (rounded-t-3xl), with a drag handle pill indicator at the top center
-- Play/Pause button in controls row should be larger, circular with a frosted ring
-- MiniPlayer redesign: matches same bottom-sheet aesthetic — show heart, song name, composer, progress bar, shuffle/prev/play/next/repeat all in one compact frosted panel
-- App.tsx: Replace background image reference to use the uploaded blue moon image
+- `useQueries.ts`: Replace or augment the backend queries with a local static data source. Songs should come from the static manifest. The hook API (`useAllSongs`, `useFeaturedSongs`, `useSongsByMood`) should remain the same shape so all existing UI components continue to work unchanged.
+- Song `audioUrl` values must use the pattern `/songs/<filename>.mp3` so the browser fetches the file from `public/songs/`.
 
 ### Remove
-- Spinning vinyl disc album art circle from PlayerView
-- "Now Playing" top bar header when in player view (the chevron-down back button can remain as a floating button)
-- Volume slider from full player (keep it minimal, reference image has no volume control)
-- Queue strip from bottom of PlayerView
+- Dependency on backend canister calls for song listing (the backend actor queries for songs can be bypassed; the player context and audio playback remain unchanged).
 
 ## Implementation Plan
-1. Update App.tsx background to use /assets/uploads/BLUE-MOON-L-1.jpg
-2. Rewrite PlayerView.tsx:
-   - Floating back button top-left
-   - Full background (the global bg shows through)
-   - Bottom glass panel (rounded-t-3xl, backdrop-blur-xl, bg-black/40 + white/10)
-   - Inside panel: drag handle pill, heart+title+three-dot row, subtitle, scrubber with timestamps, controls row
-3. Rewrite MiniPlayer.tsx to match same aesthetic (glass bottom sheet, heart, song name, subtitle, progress, controls)
-4. No backend changes needed
+1. Create `src/frontend/public/songs/` directory with a `HOW_TO_ADD_SONGS.md` placeholder.
+2. Create `src/frontend/src/data/songs.ts` — a static TypeScript array of `Song` objects. Populate with ~12 demo entries that use `/songs/song1.mp3`, `/songs/song2.mp3`, etc. as `audioUrl` and a placeholder cover `/assets/uploads/Picsart_26-02-26_18-18-44-297-1.png` or per-mood cover images. Each song must have `id`, `title`, `artist`, `album`, `mood`, `genre`, `year` (BigInt), `audioUrl`, `coverUrl`.
+3. Rewrite `src/frontend/src/hooks/useQueries.ts` so all three hooks (`useAllSongs`, `useFeaturedSongs`, `useSongsByMood`) return data from the static `songs.ts` array — no backend actor calls. Wrap in `useQuery` with a static queryFn so the rest of the app (React Query, loading states, etc.) works identically.
+4. Verify types match `backend.d.ts` Song interface exactly (duration as `bigint`, year as `bigint`).
 
 ## UX Notes
-- The reference shows a warm red/orange nebula background with a dark spherical object at the horizon — we use the uploaded Blue Moon image
-- Controls row: shuffle (small), skip-prev (medium), play/pause (large circle ~56px), skip-next (medium), repeat (small) — horizontally distributed
-- Heart icon outline by default, fills white/red on like
-- Three-dot is just decorative / placeholder for future menu
-- Glass panel: semi-transparent dark with strong blur so the background bleeds through beautifully
-- No separate "player view" route needed — the bottom sheet slides up from MiniPlayer, but current two-view approach is kept for simplicity
+- The UI design (frosted glass player, full-screen background, mood rows) does NOT change — only the data source changes.
+- Background image stays as `/assets/uploads/BLUE-MOON-L-1.jpg`.
+- Cover art for demo songs can reuse the uploaded player screenshots as mood-themed covers.
+- Users paste their `.mp3` files into `public/songs/` and edit `src/data/songs.ts` to add their song entries — no backend changes needed.

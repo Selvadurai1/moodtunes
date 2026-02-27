@@ -1,44 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
-import { useActor } from "./useActor";
+import { LOCAL_SONGS } from "../data/songs";
 import type { Song } from "../backend.d";
 
 export type { Song };
 
 export function useAllSongs() {
-  const { actor, isFetching } = useActor();
   return useQuery<Song[]>({
     queryKey: ["songs", "all"],
-    queryFn: async () => {
-      if (!actor) return [];
-      return actor.getAllSongs();
-    },
-    enabled: !!actor && !isFetching,
-    staleTime: 5 * 60 * 1000,
+    queryFn: async () => LOCAL_SONGS,
+    staleTime: Infinity,
   });
 }
 
 export function useFeaturedSongs() {
-  const { actor, isFetching } = useActor();
   return useQuery<Song[]>({
     queryKey: ["songs", "featured"],
-    queryFn: async () => {
-      if (!actor) return [];
-      return actor.getFeaturedSongs();
-    },
-    enabled: !!actor && !isFetching,
-    staleTime: 5 * 60 * 1000,
+    queryFn: async () => LOCAL_SONGS.slice(0, 5),
+    staleTime: Infinity,
   });
 }
 
 export function useSongsByMood(mood: string) {
-  const { actor, isFetching } = useActor();
   return useQuery<Song[]>({
     queryKey: ["songs", "mood", mood],
-    queryFn: async () => {
-      if (!actor) return [];
-      return actor.getSongsByMood(mood);
-    },
-    enabled: !!actor && !isFetching && !!mood,
-    staleTime: 5 * 60 * 1000,
+    queryFn: async () =>
+      LOCAL_SONGS.filter(
+        (s) => s.mood.toLowerCase() === mood.toLowerCase()
+      ),
+    enabled: !!mood,
+    staleTime: Infinity,
   });
 }
